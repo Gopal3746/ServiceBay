@@ -148,3 +148,117 @@ def test_duplicate_does_not_delete_original(client):
 
     assert stored.status_code == 200
     assert stored.json()["repair_order_id"] == "RO-1001"
+
+
+class FakeStorage:
+    def __init__(self):
+        self.objects = {}
+
+    def put_object(
+        self, bucket_name, object_name, data, length, content_type
+    ):
+        self.objects[object_name] = data.read(length)
+
+    def remove_object(self, bucket_name, object_name):
+        self.objects.pop(object_name, None)
+
+
+def setup_storage():
+    from app.storage.client import get_storage
+
+    storage = FakeStorage()
+    app.dependency_overrides[get_storage] = lambda: storage
+    return storage
+
+
+def create_sample_repair(client):
+    response = client.post("/repairs", json=sample_repair())
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_audio_upload(client):
+    import hashlib
+
+    storage = setup_storage()
+    repair_id = create_sample_repair(client)
+    content = b"sample audio"
+
+    response = client.post(
+        f"/repairs/{repair_id}/audio",
+        files={"file": ("recording.wav", content, "audio/wav")},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "stored"
+    assert response.json()["file_size"] == len(content)
+    assert response.json()["sha256"] == hashlib.sha256(content).hexdigest()
+    assert len(storage.objects) == 1
+
+
+def test_audio_missing_repair(client):
+    setup_storage()
+
+    response = client.post(
+        "/repairs/missing/audio",
+        files={"file": ("recording.wav", b"audio", "audio/wav")},
+    )
+
+    assert response.status_code == 404
+
+
+def test_audio_invalid_format(client):
+    setup_storage()
+    repair_id = create_sample_repair(client)
+
+    response = client.post(
+        f"/repairs/{repair_id}/audio",
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+
+    assert response.status_code == 415
+
+
+def test_audio_empty_file(client):
+    setup_storage()
+    repair_id = create_sample_repair(client)
+
+    response = client.post(
+        f"/repairs/{repair_id}/audio",
+        files={"file": ("empty.wav", b"", "audio/wav")},
+    )
+
+    assert response.status_code == 400
+
+
+def test_audio_too_large(client):
+    storage = setup_storage()
+    repair_id = create_sample_repair(client)
+
+    response = client.post(
+        f"/repairs/{repair_id}/audio",
+        files={
+            "file": (
+                "large.wav",
+                b"x" * (10 * 1024 * 1024 + 1),
+                "audio/wav",
+            )
+        },
+    )
+
+    assert response.status_code == 413
+    assert len(storage.objects) == 0
+
+
+def test_multiple_audio_uploads(client):
+    storage = setup_storage()
+    repair_id = create_sample_repair(client)
+
+    for content in [b"first recording", b"second recording"]:
+        response = client.post(
+            f"/repairs/{repair_id}/audio",
+            files={"file": ("recording.wav", content, "audio/wav")},
+        )
+        assert response.status_code == 201
+
+    assert len(storage.objects) == 2

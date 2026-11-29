@@ -1,3 +1,4 @@
+from app.routes.audio import router as audio_router
 from fastapi import FastAPI
 
 from app.routes.repairs import router as repairs_router
@@ -14,3 +15,5 @@ app.include_router(repairs_router)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+app.include_router(audio_router)
