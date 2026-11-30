@@ -262,3 +262,120 @@ def test_multiple_audio_uploads(client):
         assert response.status_code == 201
 
     assert len(storage.objects) == 2
+
+
+def create_audio_record(client):
+    setup_storage()
+    repair_id = create_sample_repair(client)
+
+    response = client.post(
+        f"/repairs/{repair_id}/audio",
+        files={
+            "file": (
+                "sample.wav",
+                b"test audio",
+                "audio/wav",
+            )
+        },
+    )
+
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_transcription_initial_status(client):
+    audio_id = create_audio_record(client)
+
+    response = client.get(
+        f"/audio/{audio_id}/transcription"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "not_started"
+    assert response.json()["transcript"] is None
+
+
+def test_queue_transcription(client, monkeypatch):
+    from app.routes import transcription
+
+    queued_ids = []
+
+    monkeypatch.setattr(
+        transcription.transcribe_audio,
+        "delay",
+        lambda audio_id: queued_ids.append(audio_id),
+    )
+
+    audio_id = create_audio_record(client)
+
+    response = client.post(
+        f"/audio/{audio_id}/transcribe"
+    )
+
+    assert response.status_code == 202
+    assert response.json()["status"] == "queued"
+    assert queued_ids == [audio_id]
+
+    status = client.get(
+        f"/audio/{audio_id}/transcription"
+    )
+
+    assert status.json()["status"] == "queued"
+
+
+def test_duplicate_transcription_request(client, monkeypatch):
+    from app.routes import transcription
+
+    monkeypatch.setattr(
+        transcription.transcribe_audio,
+        "delay",
+        lambda audio_id: None,
+    )
+
+    audio_id = create_audio_record(client)
+
+    first = client.post(
+        f"/audio/{audio_id}/transcribe"
+    )
+
+    second = client.post(
+        f"/audio/{audio_id}/transcribe"
+    )
+
+    assert first.status_code == 202
+    assert second.status_code == 409
+
+
+def test_missing_audio_transcription(client):
+    response = client.post(
+        "/audio/nonexistent/transcribe"
+    )
+
+    assert response.status_code == 404
+
+
+def test_queue_failure_sets_failed_status(client, monkeypatch):
+    from app.routes import transcription
+
+    def failed_dispatch(audio_id):
+        raise ConnectionError("Redis unavailable")
+
+    monkeypatch.setattr(
+        transcription.transcribe_audio,
+        "delay",
+        failed_dispatch,
+    )
+
+    audio_id = create_audio_record(client)
+
+    response = client.post(
+        f"/audio/{audio_id}/transcribe"
+    )
+
+    assert response.status_code == 503
+
+    status = client.get(
+        f"/audio/{audio_id}/transcription"
+    )
+
+    assert status.json()["status"] == "failed"

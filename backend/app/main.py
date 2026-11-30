@@ -1,3 +1,4 @@
+from app.routes.transcription import router as transcription_router
 from app.routes.audio import router as audio_router
 from fastapi import FastAPI
 
@@ -17,3 +18,5 @@ def health():
     return {"status": "ok"}
 
 app.include_router(audio_router)
+
+app.include_router(transcription_router)
