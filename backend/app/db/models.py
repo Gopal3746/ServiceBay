@@ -88,3 +88,44 @@ class RepairAudio(Base):
         server_default=func.now(),
         nullable=False,
     )
+
+
+from sqlalchemy import JSON
+
+
+class RepairExtraction(Base):
+    __tablename__ = "repair_extractions"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid4()),
+    )
+
+    audio_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("repair_audio.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+
+    data: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+    review_flags: Mapped[list] = mapped_column(
+        JSON,
+        default=list,
+        nullable=False,
+    )
+
+    review_status: Mapped[str] = mapped_column(
+        String(30),
+        default="needs_review",
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )

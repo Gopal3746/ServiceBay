@@ -1,3 +1,4 @@
+from app.routes.extraction import router as extraction_router
 from app.routes.transcription import router as transcription_router
 from app.routes.audio import router as audio_router
 from fastapi import FastAPI
@@ -20,3 +21,5 @@ def health():
 app.include_router(audio_router)
 
 app.include_router(transcription_router)
+
+app.include_router(extraction_router)

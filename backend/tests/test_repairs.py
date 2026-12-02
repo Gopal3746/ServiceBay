@@ -379,3 +379,123 @@ def test_queue_failure_sets_failed_status(client, monkeypatch):
     )
 
     assert status.json()["status"] == "failed"
+
+
+def create_completed_audio(client, transcript):
+    from app.db.database import get_db
+    from app.db.models import RepairAudio
+
+    audio_id = create_audio_record(client)
+
+    # Use the database dependency override from our test fixture.
+    session_generator = app.dependency_overrides[get_db]()
+    db = next(session_generator)
+
+    try:
+        audio = db.get(RepairAudio, audio_id)
+        audio.transcription_status = "completed"
+        audio.transcript = transcript
+        db.commit()
+    finally:
+        session_generator.close()
+
+    return audio_id
+
+
+def test_extract_complete_repair(client):
+    transcript = (
+        "The customer reported a rattling noise during startup. "
+        "We inspected the vehicle and found a worn tensioner. "
+        "We replaced the tensioner. "
+        "We confirmed that the noise was resolved."
+    )
+
+    audio_id = create_completed_audio(client, transcript)
+
+    response = client.post(f"/audio/{audio_id}/extract")
+
+    assert response.status_code == 201
+
+    body = response.json()
+
+    assert body["review_status"] == "needs_review"
+    assert body["data"]["symptom"]["value"] == (
+        "a rattling noise during startup"
+    )
+    assert body["data"]["diagnosis"]["value"] == "a worn tensioner"
+    assert body["data"]["fix"]["value"] == "the tensioner"
+    assert body["data"]["outcome"]["value"] == (
+        "the noise was resolved"
+    )
+
+
+def test_extract_missing_diagnosis(client):
+    transcript = (
+        "The customer reported engine noise. "
+        "We replaced the belt."
+    )
+
+    audio_id = create_completed_audio(client, transcript)
+
+    response = client.post(f"/audio/{audio_id}/extract")
+
+    assert response.status_code == 201
+
+    body = response.json()
+
+    assert body["data"]["diagnosis"]["value"] is None
+    assert "missing_diagnosis" in body["review_flags"]
+
+
+def test_extraction_requires_transcription(client):
+    audio_id = create_audio_record(client)
+
+    response = client.post(f"/audio/{audio_id}/extract")
+
+    assert response.status_code == 409
+
+
+def test_extraction_missing_audio(client):
+    response = client.post("/audio/missing/extract")
+
+    assert response.status_code == 404
+
+
+def test_extraction_is_idempotent(client):
+    audio_id = create_completed_audio(
+        client,
+        "The customer reported engine noise.",
+    )
+
+    first = client.post(f"/audio/{audio_id}/extract")
+    second = client.post(f"/audio/{audio_id}/extract")
+
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert first.json()["id"] == second.json()["id"]
+
+
+def test_get_saved_extraction(client):
+    audio_id = create_completed_audio(
+        client,
+        "We replaced the battery.",
+    )
+
+    created = client.post(f"/audio/{audio_id}/extract")
+    saved = client.get(f"/audio/{audio_id}/extraction")
+
+    assert saved.status_code == 200
+    assert saved.json() == created.json()
+
+
+def test_uncertain_language_flag(client):
+    audio_id = create_completed_audio(
+        client,
+        "The customer reported engine noise. "
+        "We suspect a loose belt.",
+    )
+
+    response = client.post(f"/audio/{audio_id}/extract")
+
+    assert response.status_code == 201
+    assert "uncertain_language" in response.json()["review_flags"]
