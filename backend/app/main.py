@@ -1,3 +1,4 @@
+from app.routes.monitoring import router as monitoring_router
 from app.routes.integrations import router as integrations_router
 from app.routes.extraction import router as extraction_router
 from app.routes.transcription import router as transcription_router
@@ -26,3 +27,5 @@ app.include_router(transcription_router)
 app.include_router(extraction_router)
 
 app.include_router(integrations_router)
+
+app.include_router(monitoring_router)
