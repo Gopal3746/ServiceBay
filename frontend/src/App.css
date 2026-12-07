@@ -1,0 +1,183 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  color: #222;
+  background: #fafafa;
+}
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+header, .section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+header {
+  padding-bottom: 24px;
+  border-bottom: 1px solid #ddd;
+}
+
+h1 {
+  font-size: 24px;
+  margin: 0 0 6px;
+}
+
+h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+
+p {
+  line-height: 1.5;
+}
+
+header p, .muted {
+  color: #777;
+  font-size: 13px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin: 28px 0;
+}
+
+.stats div {
+  padding: 16px;
+  border: 1px solid #ddd;
+  background: white;
+}
+
+.stats small {
+  display: block;
+  color: #777;
+  margin-bottom: 8px;
+}
+
+.stats strong {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+section:not(.stats) {
+  margin-bottom: 30px;
+  padding: 22px;
+  background: white;
+  border: 1px solid #e2e2e2;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+th, td {
+  padding: 11px 8px;
+  border-bottom: 1px solid #eee;
+}
+
+th {
+  color: #666;
+  font-weight: 600;
+  background: #fafafa;
+}
+
+button, select, input {
+  padding: 9px 12px;
+  font: inherit;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: white;
+}
+
+button {
+  cursor: pointer;
+  background: #f1f1f1;
+}
+
+button:hover {
+  background: #e8e8e8;
+}
+
+.two-column {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+}
+
+.lookup {
+  display: flex;
+  gap: 8px;
+}
+
+.lookup input {
+  min-width: 0;
+  flex: 1;
+}
+
+.result {
+  margin-top: 20px;
+  border-top: 1px solid #eee;
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  border-bottom: 1px solid #eee;
+  padding: 10px 0;
+}
+
+.field b {
+  text-transform: capitalize;
+}
+
+.field p {
+  margin: 5px 0;
+}
+
+.field small {
+  color: #777;
+}
+
+.error, .failure {
+  color: #a33;
+}
+
+footer {
+  border-top: 1px solid #ddd;
+  padding-top: 16px;
+  color: #888;
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .stats, .two-column {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .two-column {
+    grid-template-columns: 1fr;
+  }
+
+  .container {
+    padding: 16px;
+  }
+}

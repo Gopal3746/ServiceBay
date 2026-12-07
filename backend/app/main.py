@@ -1,3 +1,4 @@
+from app.routes.recent_repairs import router as recent_router
 from app.routes.monitoring import router as monitoring_router
 from app.routes.integrations import router as integrations_router
 from app.routes.extraction import router as extraction_router
@@ -29,3 +30,5 @@ app.include_router(extraction_router)
 app.include_router(integrations_router)
 
 app.include_router(monitoring_router)
+
+app.include_router(recent_router)
